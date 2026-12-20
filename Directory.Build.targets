@@ -1,0 +1,141 @@
+<Project>
+  <!--
+    背景（2026-12-12 实测）：
+      1) 本机 HKCU\...\Internet Settings\ZoneMap\ProtocolDefaults 的 file 协议被置为 3(Internet)，
+         导致 MSBuild 17.10+ 的 CoreResGen 对**所有**本地 .resx 报 MSB3821
+         （"位于 Internet 或受限区域中，或者文件上具有 Web 标记"）。
+         Unblock-File（删 Zone.Identifier）与写入 ZoneId=0 均无效，因为判定回落到协议默认值。
+      2) 该注册表值在本机受保护，无法写回 0。
+    对策：
+      绕开 CoreResGen 的 resx 编译路径——用 .NET Framework 4.8 SDK 自带的 resgen.exe 预编译成
+      .resources，再以 EmbeddedResource(LogicalName 显式) 嵌入。GenerateResource 对 .resources
+      只做格式校验，不再走 Internet 区域检查。
+    LogicalName 取值来源：从 12-06 构建成功的 Pilot.exe 用反射读出 GetManifestResourceNames()，
+      即 WindowsFormsApp_ReadOnly[.Window].<Form>.resources（RootNamespace 为空）。
+    注意：新增 .resx 必须同步加入 _DxResxMap，否则该 resx 会漏进 CoreResGen 并再次报 MSB3821。
+  -->
+  <PropertyGroup>
+    <DxResGenTool Condition="'$(DxResGenTool)' == ''">C:\Program Files (x86)\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8 Tools\resgen.exe</DxResGenTool>
+  </PropertyGroup>
+
+  <Target Name="DxPrecompileResx" BeforeTargets="CreateManifestResourceNames" Condition="'$(MSBuildProjectName)' == 'Pilot'">
+    <PropertyGroup>
+      <_DxResxObjRoot>$(IntermediateOutputPath)DxResx\</_DxResxObjRoot>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_DxResxMap Include="WindowsFormsApp_ReadOnly\MainForm.resx">
+        <Res>WindowsFormsApp_ReadOnly.MainForm.resources</Res>
+      </_DxResxMap>
+      <_DxResxMap Include="WindowsFormsApp_ReadOnly.Window\CloudForm.resx">
+        <Res>WindowsFormsApp_ReadOnly.Window.CloudForm.resources</Res>
+      </_DxResxMap>
+      <_DxResxMap Include="WindowsFormsApp_ReadOnly.Window\LoginForm.resx">
+        <Res>WindowsFormsApp_ReadOnly.Window.LoginForm.resources</Res>
+      </_DxResxMap>
+      <_DxResxMap Include="WindowsFormsApp_ReadOnly.Window\PacketForm.resx">
+        <Res>WindowsFormsApp_ReadOnly.Window.PacketForm.resources</Res>
+      </_DxResxMap>
+      <_DxResxMap Include="WindowsFormsApp_ReadOnly.Window\SettingForm.resx">
+        <Res>WindowsFormsApp_ReadOnly.Window.SettingForm.resources</Res>
+      </_DxResxMap>
+      <_DxResxMap Include="WindowsFormsApp_ReadOnly.Window\VirtualMachineForm.resx">
+        <Res>WindowsFormsApp_ReadOnly.Window.VirtualMachineForm.resources</Res>
+      </_DxResxMap>
+    </ItemGroup>
+
+    <Error Condition="!Exists('$(DxResGenTool)')"
+           Text="DxPrecompileResx: 未找到 resgen.exe ($(DxResGenTool))。请设置 /p:DxResGenTool=完整路径。" />
+
+    <MakeDir Directories="$(_DxResxObjRoot)" />
+
+    <Exec Command="&quot;$(DxResGenTool)&quot; /allowUntrustedFiles &quot;$(MSBuildProjectDirectory)\%(_DxResxMap.Identity)&quot; &quot;$(_DxResxObjRoot)%(_DxResxMap.Res)&quot;"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+
+    <!-- 注意：Target 内的 ItemGroup 不能跨项批处理（%(_DxResxMap.Res) 会展开为空），必须逐条显式声明 -->
+    <ItemGroup>
+      <EmbeddedResource Remove="@(_DxResxMap)" />
+
+      <EmbeddedResource Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.MainForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.MainForm.resources</LogicalName>
+        <ManifestResourceName>WindowsFormsApp_ReadOnly.MainForm.resources</ManifestResourceName>
+        <Type>Resources</Type>
+      </EmbeddedResource>
+      <EmbeddedResource Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.CloudForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.CloudForm.resources</LogicalName>
+        <ManifestResourceName>WindowsFormsApp_ReadOnly.Window.CloudForm.resources</ManifestResourceName>
+        <Type>Resources</Type>
+      </EmbeddedResource>
+      <EmbeddedResource Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.LoginForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.LoginForm.resources</LogicalName>
+        <ManifestResourceName>WindowsFormsApp_ReadOnly.Window.LoginForm.resources</ManifestResourceName>
+        <Type>Resources</Type>
+      </EmbeddedResource>
+      <EmbeddedResource Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.PacketForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.PacketForm.resources</LogicalName>
+        <ManifestResourceName>WindowsFormsApp_ReadOnly.Window.PacketForm.resources</ManifestResourceName>
+        <Type>Resources</Type>
+      </EmbeddedResource>
+      <EmbeddedResource Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.SettingForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.SettingForm.resources</LogicalName>
+        <ManifestResourceName>WindowsFormsApp_ReadOnly.Window.SettingForm.resources</ManifestResourceName>
+        <Type>Resources</Type>
+      </EmbeddedResource>
+      <EmbeddedResource Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.VirtualMachineForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.VirtualMachineForm.resources</LogicalName>
+        <ManifestResourceName>WindowsFormsApp_ReadOnly.Window.VirtualMachineForm.resources</ManifestResourceName>
+        <Type>Resources</Type>
+      </EmbeddedResource>
+    </ItemGroup>
+
+    <Message Importance="high" Text="DxPrecompileResx: 已用 resgen 预编译 @(_DxResxMap->'%(Res)', ', ') 到 $(_DxResxObjRoot)" />
+  </Target>
+
+  <!--
+    2026-12-13 实测：只往 EmbeddedResource 里加项没用 —— SDK 的 SplitResourcesByCulture /
+    CreateManifestResourceNames 早已跑完，csc 命令行上根本没有 /resource:（exe 里
+    GetManifestResourceNames() 为空，运行时才报「找不到 …MainForm.resources」）。
+    所以这里直接把 .resources 注入 _CoreCompileResourceInputs（Csc 任务的 Resources 参数来源），
+    LogicalName 决定资源在程序集里的名字。
+  -->
+  <Target Name="DxInjectResources" BeforeTargets="CoreCompile" DependsOnTargets="DxPrecompileResx"
+          Condition="'$(MSBuildProjectName)' == 'Pilot'">
+    <ItemGroup>
+      <_CoreCompileResourceInputs Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.MainForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.MainForm.resources</LogicalName>
+      </_CoreCompileResourceInputs>
+      <_CoreCompileResourceInputs Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.CloudForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.CloudForm.resources</LogicalName>
+      </_CoreCompileResourceInputs>
+      <_CoreCompileResourceInputs Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.LoginForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.LoginForm.resources</LogicalName>
+      </_CoreCompileResourceInputs>
+      <_CoreCompileResourceInputs Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.PacketForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.PacketForm.resources</LogicalName>
+      </_CoreCompileResourceInputs>
+      <_CoreCompileResourceInputs Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.SettingForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.SettingForm.resources</LogicalName>
+      </_CoreCompileResourceInputs>
+      <_CoreCompileResourceInputs Include="$(_DxResxObjRoot)WindowsFormsApp_ReadOnly.Window.VirtualMachineForm.resources">
+        <LogicalName>WindowsFormsApp_ReadOnly.Window.VirtualMachineForm.resources</LogicalName>
+      </_CoreCompileResourceInputs>
+    </ItemGroup>
+    <Message Importance="high" Text="DxInjectResources: 注入 @(_CoreCompileResourceInputs->Count()) 个资源到 csc（含 6 个窗体 .resources）" />
+  </Target>
+
+  <Target Name="DxStripMotw" BeforeTargets="CoreResGen;PrepareForBuild" Condition="'$(MSBuildProjectName)' == 'Pilot'">
+    <Exec Command="pwsh -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\脚本\strip_motw_pilot.ps1&quot;" />
+  </Target>
+
+  <!--
+    W15：构建完成后再扫一次整个工程与输出目录，保证新生成的 Pilot.exe / 依赖 DLL
+    不带 Zone.Identifier（Mark of the Web），避免 Shell 启动时弹「打开文件 - 安全警告」。
+    与当前用户 Policies\Associations\LowRiskFileTypes 中的 .exe 一起构成双重保障。
+  -->
+  <Target Name="DxStripMotwPostBuild" AfterTargets="Build" Condition="'$(MSBuildProjectName)' == 'Pilot'">
+    <!-- 末尾加 "."：避免 TargetDir 的反斜杠在命令行里转义掉右引号，导致 -OutputDir 失效 -->
+    <Exec Command="pwsh -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\脚本\strip_motw_pilot.ps1&quot; -OutputDir &quot;$(TargetDir).&quot;" />
+  </Target>
+</Project>
+
+

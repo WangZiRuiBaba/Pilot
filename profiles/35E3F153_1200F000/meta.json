@@ -1,0 +1,9 @@
+{
+  "build_id": "35E3F153_1200F000",
+  "process": "DNF.exe",
+  "module_base": "0x140000000",
+  "module_size": "0x1200F000",
+  "text_head_sha256": "35e3f153226f196e33ad58c48650985efeef111826b12c5074f600ab0fc5d79c",
+  "vmx_pid": 16260,
+  "recorded_at": "2026-11-28T23:11:45+08:00"
+}

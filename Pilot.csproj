@@ -1,0 +1,95 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <PropertyGroup>
+    <AssemblyName>Pilot</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>True</UseWindowsForms>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>12.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- 强制以管理员身份启动（requireAdministrator）：程序要做的事都需要 High 完整性 -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace />
+    <EmbeddedResourceUseDependentUponConvention>true</EmbeddedResourceUseDependentUponConvention>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+    <!-- VS 自带 MSBuild 默认起 ResGen.exe 会再做「Internet 区域」校验；dotnet build 往往不会，故出现仅 VS 报 MSB3821 -->
+    <GenerateResourceMSBuildRuntime>CurrentRuntime</GenerateResourceMSBuildRuntime>
+    <GenerateResourceMSBuildArchitecture>CurrentArchitecture</GenerateResourceMSBuildArchitecture>
+    <PreBuildEvent>pwsh -NoProfile -ExecutionPolicy Bypass -File "$(MSBuildThisFileDirectory)..\..\脚本\strip_motw_pilot.ps1"</PreBuildEvent>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Remove="WindowsFormsApp_ReadOnly.Properties\Resources.resx" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\基址工具\Dxf.AddressTable\Dxf.AddressTable.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Vmmsharp" Version="5.19.0" />
+    <PackageReference Include="System.Resources.Extensions" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Core" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+  <!-- 基址表随生成同步到输出目录：Address.LoadAddressFromFile 读的是程序目录下的 AddressData.txt，
+       以前靠手工拷贝，导致 bin 里躺着旧表（611 行 vs 源表 1212 行）。 -->
+  <ItemGroup>
+    <None Update="QPModX64.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- 本地模式开关就在 Config.ini 里（UseQP=0 表示完全不依赖卡密/QP 模块） -->
+    <None Update="Config.ini">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="AddressData.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+  <None Include="..\..\基址工具\DxfBaseFinder\native\memprocfs-5.19.3\vmm.dll">
+    <Link>vmm.dll</Link>
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </None>
+  <None Include="..\..\基址工具\DxfBaseFinder\native\memprocfs-5.19.3\leechcore.dll">
+    <Link>leechcore.dll</Link>
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </None>
+  <None Include="..\..\基址工具\DxfBaseFinder\native\memprocfs-5.19.3\leechcore_driver.dll">
+    <Link>leechcore_driver.dll</Link>
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </None>
+  <!-- Hyper-V(hvmm) 通道三件套：与上面 vmm.dll/leechcore.dll 同源（memprocfs-5.19.3 与样本 _样本 的同名文件字节相同），
+       故只补 leechcore 的 hvmm 设备插件、hvlib 与内核驱动本体，不重复 Link vmm/leechcore。 -->
+  <None Include="..\..\基址工具\DxfBaseFinder\native\hvmm\leechcore_device_hvmm.dll">
+    <Link>leechcore_device_hvmm.dll</Link>
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </None>
+  <None Include="..\..\基址工具\DxfBaseFinder\native\hvmm\hvlib.dll">
+    <Link>hvlib.dll</Link>
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </None>
+  <None Include="..\..\基址工具\DxfBaseFinder\native\hvmm\hvmm.sys">
+    <Link>hvmm.sys</Link>
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="DATA\VMInputLib.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="DATA\VMInputHook64.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="DATA\VMXHookDll.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>
